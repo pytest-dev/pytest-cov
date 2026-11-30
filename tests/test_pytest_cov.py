@@ -4,16 +4,22 @@ import os
 import platform
 import re
 import sys
+from io import StringIO
 from itertools import chain
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import coverage
 import pytest
+from coverage.exceptions import ConfigError
+from coverage.exceptions import CoverageWarning
+from coverage.exceptions import NoDataError
 from process_tests import TestProcess as _TestProcess
 from process_tests import dump_on_error
 from process_tests import wait_for_strings
 
+import pytest_cov.engine
 import pytest_cov.plugin
 
 max_worker_restart_0 = '--max-worker-restart=0'
@@ -194,6 +200,167 @@ def prop(request):
         result=request.param[2],
         result2=request.param[3],
     )
+
+
+@pytest.fixture
+def summary_controller(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    options = SimpleNamespace(
+        cov_source=None,
+        cov_report={'term': None},
+        cov_config=False,
+        cov_append=False,
+        cov_branch=False,
+        cov_precision=2,
+    )
+    controller = pytest_cov.engine.CovController(options, None, None, rootdir=tmp_path)
+    controller.cov = coverage.Coverage(data_file=None, config_file=False)
+    for name, source, lines in [
+        ('partial.py', 'first = 1\nsecond = 2\nthird = 3\n', [1, 2]),
+        ('covered.py', 'first = 1\n', [1]),
+        ('empty.py', '', []),
+    ]:
+        path = tmp_path / name
+        path.write_text(source)
+        controller.cov.get_data().add_lines({str(path): lines})
+    return controller
+
+
+@pytest.mark.parametrize(
+    ('reports', 'settings'),
+    [
+        pytest.param({'term': None}, {}, id='term'),
+        pytest.param({'term-missing': None}, {}, id='term-missing'),
+        pytest.param({'term': None, 'term-missing': 'skip-covered'}, {}, id='combined-skip-covered'),
+        pytest.param({'term': None}, {'report:skip_covered': True}, id='configured-skip-covered'),
+        pytest.param({'term': None}, {'report:skip_empty': True}, id='skip-empty'),
+        pytest.param(
+            {'term-missing': None},
+            {'report:include': ['*partial.py', '*covered.py'], 'report:omit': ['*covered.py'], 'report:precision': 3},
+            id='filtered-precision',
+        ),
+        pytest.param({'term': None}, {'report:format': 'markdown'}, id='markdown-format'),
+        pytest.param({'term': None}, {'report:format': 'total'}, id='total-format'),
+    ],
+)
+def test_summary_reuses_terminal_total(summary_controller, monkeypatch, reports, settings):
+    controller = summary_controller
+    controller.cov_report = reports
+    for option, value in settings.items():
+        controller.cov.set_option(option, value)
+    controller.cov_precision = controller.cov.config.precision
+    options = {'ignore_errors': True, 'precision': controller.cov_precision}
+    expected_total = controller.cov.report(**options, output_format='total', file=StringIO())
+    expected_output = StringIO()
+    controller.sep(expected_output, '_', 'coverage')
+    controller.cov.report(
+        **options,
+        file=expected_output,
+        show_missing=('term-missing' in reports) or None,
+        skip_covered=('skip-covered' in reports.values()) or None,
+    )
+    report = Mock(wraps=controller.cov.report)
+    monkeypatch.setattr(controller.cov, 'report', report)
+
+    output = StringIO()
+    assert controller.summary(output) == expected_total
+    assert output.getvalue() == expected_output.getvalue()
+    report.assert_called_once()
+    assert report.call_args.kwargs['ignore_errors'] is True
+    assert report.call_args.kwargs['precision'] == controller.cov_precision
+    assert 'output_format' not in report.call_args.kwargs
+
+
+@pytest.mark.parametrize('terminal', [False, True])
+def test_summary_report_combinations(summary_controller, monkeypatch, tmp_path, terminal):
+    controller = summary_controller
+    reports = ('html', 'xml', 'json', 'annotate', 'lcov', 'markdown', 'markdown-append')
+    controller.cov_report = {report: str(tmp_path / report) for report in reports}
+    if terminal:
+        controller.cov_report['term-missing'] = 'skip-covered'
+    report = Mock(wraps=controller.cov.report)
+    monkeypatch.setattr(controller.cov, 'report', report)
+
+    assert controller.summary(StringIO()) == 75.0
+    total_calls = [call for call in report.call_args_list if call.kwargs.get('output_format') == 'total']
+    if terminal:
+        assert not total_calls
+    else:
+        assert len(total_calls) == 1
+        assert total_calls[0].kwargs == {
+            'ignore_errors': True,
+            'output_format': 'total',
+            'precision': controller.cov_precision,
+            'file': pytest_cov.engine._NullFile,
+        }
+    for name in reports:
+        assert (tmp_path / name).exists()
+
+
+@pytest.mark.parametrize(('filename', 'total'), [('partial.py', 0.0), ('empty.py', 100.0)])
+def test_summary_zero_or_empty_coverage(summary_controller, monkeypatch, tmp_path, filename, total):
+    controller = summary_controller
+    controller.cov_report = {'term-missing': 'skip-covered'}
+    controller.cov = coverage.Coverage(data_file=None, config_file=False)
+    controller.cov.get_data().add_lines({str(tmp_path / filename): []})
+    report = Mock(wraps=controller.cov.report)
+    monkeypatch.setattr(controller.cov, 'report', report)
+
+    assert controller.summary(StringIO()) == total
+    report.assert_called_once()
+
+
+@pytest.mark.parametrize('reports', [{}, {'term-missing': None}])
+def test_summary_no_data(summary_controller, tmp_path, reports):
+    controller = summary_controller
+    controller.cov_report = {**reports, 'xml': str(tmp_path / 'coverage.xml')}
+    controller.cov = coverage.Coverage(data_file=None, config_file=False)
+
+    output = StringIO()
+    with pytest.raises(NoDataError, match='No data to report'):
+        controller.summary(output)
+    assert output.getvalue() == ''
+    assert not (tmp_path / 'coverage.xml').exists()
+
+
+def test_summary_ignores_unparseable_source(summary_controller, tmp_path):
+    controller = summary_controller
+    invalid = tmp_path / 'invalid.py'
+    invalid.write_text('this is not valid Python!\n')
+    controller.cov.get_data().add_lines({str(invalid): [1]})
+
+    with pytest.warns(CoverageWarning, match="Couldn't parse Python file"):
+        assert controller.summary(StringIO()) == 75.0
+
+
+@pytest.mark.parametrize('option', ['report:format', 'report:sort'])
+@pytest.mark.parametrize('no_data', [False, True])
+def test_summary_invalid_report_configuration(summary_controller, option, no_data):
+    controller = summary_controller
+    if no_data:
+        controller.cov = coverage.Coverage(data_file=None, config_file=False)
+    controller.cov.set_option(option, 'invalid')
+    expected_output = StringIO()
+    if not no_data:
+        controller.sep(expected_output, '_', 'coverage')
+
+    output = StringIO()
+    with pytest.raises(NoDataError if no_data else ConfigError):
+        controller.summary(output)
+    assert output.getvalue() == expected_output.getvalue()
+
+
+def test_summary_failed_workers(summary_controller):
+    controller = summary_controller
+    controller.node_descs = {'platform one', 'platform two'}
+    controller.failed_workers = [SimpleNamespace(gateway=SimpleNamespace(id='gw1'))]
+
+    output = StringIO()
+    assert controller.summary(output) == 75.0
+    text = output.getvalue()
+    assert text.index('platform one') < text.index('platform two') < text.index('coverage: failed workers')
+    assert 'The following workers failed to return coverage data, ensure that pytest-cov is installed on these workers.\ngw1\n' in text
+    assert text.index('gw1') < text.index('TOTAL')
 
 
 def test_central(pytester, testdir, prop):
