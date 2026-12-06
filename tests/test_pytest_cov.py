@@ -734,6 +734,8 @@ def test_foobar(bad):
 @pytest.mark.skipif(sys.platform == 'win32', reason='No redis server on Windows')
 @pytest.mark.skipif(sys.platform == 'darwin', reason='No redis server on OSX')
 def test_celery(pytester):
+    pytest.importorskip('celery')
+    pytest.importorskip('testcontainers')
     pytester.makepyfile(
         small_celery="""
 import os
