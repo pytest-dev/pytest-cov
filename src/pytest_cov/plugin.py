@@ -368,11 +368,12 @@ class CovPlugin:
         else:
             warnings.simplefilter('once', CoverageWarning)
 
-        result = yield
-
-        self.failed = bool(session.testsfailed)
-        if self.cov_controller is not None:
-            self.cov_controller.finish()
+        try:
+            result = yield
+        finally:
+            self.failed = bool(session.testsfailed)
+            if self.cov_controller is not None:
+                self.cov_controller.finish()
 
         if not self._is_worker(session) and self._should_report():
             # import coverage lazily here to avoid importing
