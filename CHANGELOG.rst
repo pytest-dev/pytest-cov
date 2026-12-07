@@ -16,6 +16,8 @@ Unreleased
   from a subdirectory no longer ignores the project's ``pyproject.toml`` /
   ``setup.cfg`` / ``tox.ini`` / ``.coveragerc``.
   See `#692 <https://github.com/pytest-dev/pytest-cov/issues/692>`_.
+* Always save covreage data, even when the tests abort due to, e.g.,
+  `-x`/`--exitfirst`. Fixes #780. Contributed by finite-state-machine.
 
 7.1.0 (2026-03-21)
 ------------------
