@@ -5,6 +5,8 @@ Changelog
 Unreleased
 ----------
 
+* Show how to configure ``--cov=`` in ``addopts`` without losing file selection or overriding configured coverage sources.
+  See `#701 <https://github.com/pytest-dev/pytest-cov/issues/701>`_.
 * Fixed no_cover markers and fixtures when coverage is disabled with --no-cov.
   Fixes #590.
 * Document the import-path difference between ``coverage run -m pytest`` and ``pytest --cov`` for users migrating from coverage.py.
