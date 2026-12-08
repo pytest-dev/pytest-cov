@@ -9,7 +9,8 @@ CLI options:
 
 .. option:: --cov [SOURCE]
 
-    Path or package name to measure during execution (multi-allowed). Use ``--cov=`` to not do any source filtering and record everything.
+    Path or package name to measure during execution. Repeat this option to select multiple sources.
+    Use ``--cov=`` to enable coverage without overriding the sources in the coverage configuration file.
 
 .. option:: --cov-reset
 
@@ -78,10 +79,20 @@ Or for :file:`pyproject.toml`: ::
     addopts = "--cov=<project-name> --cov-report html"
 
 
-.. note:: Important Note
+To keep the coverage sources in the configuration file, use an explicit empty value in addopts_.
+For example, in :file:`pyproject.toml`:
 
-    The ``--cov`` option has an optional argument. If it's your last option in addopts_ it might eat the next CLI argument, make sure to
-    force it to take a blank value if that's what you wanted by using ``--cov=`` (essentially the same as ``--cov=""``).
+.. code-block:: toml
+
+    [tool.pytest.ini_options]
+    addopts = ["--cov="]
+
+    [tool.coverage.run]
+    source = ["mypackage"]
+
+Now ``pytest tests/test_feature.py`` runs only that file and measures coverage for ``mypackage``.
+A bare ``--cov`` at the end of addopts_ can consume ``tests/test_feature.py`` as its optional source argument instead,
+so pytest may collect tests outside the requested file.
 
 Caveats
 =======
