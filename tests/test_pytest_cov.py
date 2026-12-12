@@ -577,6 +577,33 @@ precision = 6""")
     )
 
 
+def test_cov_sort(testdir):
+    testdir.makepyfile(
+        aaa="""
+            def f():
+                return 1
+            """,
+        zzz="""
+            def g():
+                return 1
+
+            def h():
+                return 2
+            """,
+        test_sort="""
+            import aaa
+
+            def test_f():
+                assert aaa.f() == 1
+            """,
+    )
+    result = testdir.runpytest('-v', f'--cov={testdir.tmpdir}', '--cov-report=term', '--cov-sort=cover')
+    assert result.ret == 0
+    out = result.stdout.str()
+    # Sorted by cover ascending: zzz (0%) before aaa (100%), unlike name order.
+    assert out.index('zzz.py') < out.index('aaa.py')
+
+
 def test_cov_min_no_report(testdir):
     script = testdir.makepyfile(SCRIPT)
 

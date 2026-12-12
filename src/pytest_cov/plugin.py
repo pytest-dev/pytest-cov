@@ -169,6 +169,14 @@ def pytest_addoption(parser):
         help='Override the reporting precision.',
     )
     group.addoption(
+        '--cov-sort',
+        action='store',
+        metavar='SORT',
+        default=None,
+        help='Sort the terminal report by the given metric: name, stmts, miss, cover, or branch. '
+        'Passed through to coverage as its --sort option.',
+    )
+    group.addoption(
         '--cov-context',
         action='store',
         metavar='CONTEXT',
