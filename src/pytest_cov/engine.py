@@ -65,6 +65,7 @@ class CovController:
         self.cov_append = options.cov_append
         self.cov_branch = options.cov_branch
         self.cov_precision = options.cov_precision
+        self.cov_sort = getattr(options, 'cov_sort', None)
         self.config = config
         self.nodeid = nodeid
 
@@ -176,6 +177,7 @@ class CovController:
                 'ignore_errors': True,
                 'file': stream,
                 'precision': self.cov_precision,
+                'sort': self.cov_sort,
             }
             skip_covered = isinstance(self.cov_report, dict) and 'skip-covered' in self.cov_report.values()
             options.update({'skip_covered': skip_covered or None})

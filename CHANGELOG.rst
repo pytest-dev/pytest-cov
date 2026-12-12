@@ -5,6 +5,10 @@ Changelog
 Unreleased
 ----------
 
+* Added ``--cov-sort`` to sort the terminal report by a coverage metric
+  (``name``, ``stmts``, ``miss``, ``cover`` or ``branch``), passed through
+  to coverage's ``--sort`` option. Fixes #454.
+
 * Fixed no_cover markers and fixtures when coverage is disabled with --no-cov.
   Fixes #590.
 * Document the import-path difference between ``coverage run -m pytest`` and ``pytest --cov`` for users migrating from coverage.py.
