@@ -9,10 +9,12 @@ import shutil
 import socket
 import sys
 import warnings
+from io import StringIO
 from pathlib import Path
 
 import coverage
 from coverage.data import CoverageData
+from coverage.exceptions import CoverageException
 from coverage.sqldata import filename_suffix
 
 from . import CentralCovContextWarning
@@ -152,7 +154,26 @@ class CovController:
     def summary(self, stream):
         """Produce coverage reports."""
 
-        total = self.cov.report(ignore_errors=True, output_format='total', precision=self.cov_precision, file=_NullFile)
+        # Buffer terminal output so analysis failures do not leave a section heading.
+        terminal_report = None
+        terminal_error = None
+        if any(x in self.cov_report for x in ['term', 'term-missing']):
+            terminal_report = StringIO()
+            options = {
+                'show_missing': ('term-missing' in self.cov_report) or None,
+                'ignore_errors': True,
+                'file': terminal_report,
+                'precision': self.cov_precision,
+            }
+            skip_covered = isinstance(self.cov_report, dict) and 'skip-covered' in self.cov_report.values()
+            options.update({'skip_covered': skip_covered or None})
+            try:
+                total = self.cov.report(**options)
+            except CoverageException as exc:
+                # Total-only errors must still take precedence over formatting errors.
+                terminal_error = exc
+        if terminal_report is None or terminal_error is not None:
+            total = self.cov.report(ignore_errors=True, output_format='total', precision=self.cov_precision, file=_NullFile)
 
         # Output coverage section header.
         if len(self.node_descs) == 1:
@@ -170,16 +191,10 @@ class CovController:
                 stream.write(f'{node.gateway.id}\n')
 
         # Produce terminal report if wanted.
-        if any(x in self.cov_report for x in ['term', 'term-missing']):
-            options = {
-                'show_missing': ('term-missing' in self.cov_report) or None,
-                'ignore_errors': True,
-                'file': stream,
-                'precision': self.cov_precision,
-            }
-            skip_covered = isinstance(self.cov_report, dict) and 'skip-covered' in self.cov_report.values()
-            options.update({'skip_covered': skip_covered or None})
-            self.cov.report(**options)
+        if terminal_report is not None:
+            stream.write(terminal_report.getvalue())
+        if terminal_error is not None:
+            raise terminal_error
 
         # Produce annotated source code report if wanted.
         if 'annotate' in self.cov_report:
