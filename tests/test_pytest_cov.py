@@ -4,6 +4,7 @@ import os
 import platform
 import re
 import sys
+from io import StringIO
 from itertools import chain
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,6 +15,7 @@ from process_tests import TestProcess as _TestProcess
 from process_tests import dump_on_error
 from process_tests import wait_for_strings
 
+import pytest_cov.engine
 import pytest_cov.plugin
 
 max_worker_restart_0 = '--max-worker-restart=0'
@@ -1246,6 +1248,7 @@ def test_invalid_coverage_source(testdir):
 
     matching_lines = [line for line in result.outlines if '%' in line]
     assert not matching_lines
+    assert not any('_ coverage:' in line for line in result.outlines)
 
 
 def test_funcarg(testdir):
@@ -2122,3 +2125,29 @@ def test_issue_417(testdir):
     # https://github.com/pytest-dev/pytest-cov/issues/417
     whatever = testdir.maketxtfile(whatever='')
     testdir.inline_genitems(whatever)
+
+
+def test_summary_reuses_terminal_total(tmp_path, monkeypatch):
+    sample = tmp_path / 'sample.py'
+    sample.write_text('a = 1\nb = 2\n')
+    options = SimpleNamespace(
+        cov_source=None, cov_report={'term': None}, cov_config=False, cov_append=False, cov_branch=False, cov_precision=None
+    )
+    controller = pytest_cov.engine.CovController(options, None, None, rootdir=tmp_path)
+    controller.cov = coverage.Coverage(data_file=str(tmp_path / '.coverage'), config_file=False)
+    controller.cov.get_data().add_lines({str(sample): [1]})
+    calls = []
+    orig_report = controller.cov.report
+
+    def record_report(**kwargs):
+        calls.append(kwargs)
+        return orig_report(**kwargs)
+
+    monkeypatch.setattr(controller.cov, 'report', record_report)
+    output = StringIO()
+
+    assert controller.summary(output) == 50.0
+    assert len(calls) == 1
+    assert 'output_format' not in calls[0]
+    text = output.getvalue()
+    assert text.index('coverage') < text.index('TOTAL')
