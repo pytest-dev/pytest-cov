@@ -381,11 +381,13 @@ class CovPlugin:
             from coverage.results import display_covered
             from coverage.results import should_fail_under
 
+            terminalreporter = session.config.pluginmanager.getplugin('terminalreporter')
             try:
                 self.cov_total = self.cov_controller.summary(self.cov_report)
             except CoverageException as exc:
                 message = f'Failed to generate report: {exc}\n'
-                session.config.pluginmanager.getplugin('terminalreporter').write(f'\nWARNING: {message}\n', red=True, bold=True)
+                if terminalreporter is not None:
+                    terminalreporter.write(f'\nWARNING: {message}\n', red=True, bold=True)
                 warnings.warn(CovReportWarning(message), stacklevel=1)
                 self.cov_total = 0
             assert self.cov_total is not None, 'Test coverage should never be `None`'
@@ -399,7 +401,8 @@ class CovPlugin:
                     fail_under=cov_fail_under,
                     p=cov_precision,
                 )
-                session.config.pluginmanager.getplugin('terminalreporter').write(f'\nERROR: {message}\n', red=True, bold=True)
+                if terminalreporter is not None:
+                    terminalreporter.write(f'\nERROR: {message}\n', red=True, bold=True)
                 # make sure we get the EXIT_TESTSFAILED exit code
                 session.testsfailed += 1
 
