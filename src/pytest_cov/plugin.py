@@ -385,7 +385,7 @@ class CovPlugin:
                 self.cov_total = self.cov_controller.summary(self.cov_report)
             except CoverageException as exc:
                 message = f'Failed to generate report: {exc}\n'
-                session.config.pluginmanager.getplugin('terminalreporter').write(f'\nWARNING: {message}\n', red=True, bold=True)
+                session.config.pluginmanager.get_plugin('terminalreporter').write(f'\nWARNING: {message}\n', red=True, bold=True)
                 warnings.warn(CovReportWarning(message), stacklevel=1)
                 self.cov_total = 0
             assert self.cov_total is not None, 'Test coverage should never be `None`'
@@ -399,7 +399,7 @@ class CovPlugin:
                     fail_under=cov_fail_under,
                     p=cov_precision,
                 )
-                session.config.pluginmanager.getplugin('terminalreporter').write(f'\nERROR: {message}\n', red=True, bold=True)
+                session.config.pluginmanager.get_plugin('terminalreporter').write(f'\nERROR: {message}\n', red=True, bold=True)
                 # make sure we get the EXIT_TESTSFAILED exit code
                 session.testsfailed += 1
 
@@ -485,9 +485,9 @@ def no_cover():
 def cov(request):
     """A pytest fixture to provide access to the underlying coverage object."""
 
-    # Check with hasplugin to avoid getplugin exception in older pytest.
+    # Check with hasplugin to avoid get_plugin exception in older pytest.
     if request.config.pluginmanager.hasplugin('_cov'):
-        plugin = request.config.pluginmanager.getplugin('_cov')
+        plugin = request.config.pluginmanager.get_plugin('_cov')
         if plugin.cov_controller:
             return plugin.cov_controller.cov
     return None
