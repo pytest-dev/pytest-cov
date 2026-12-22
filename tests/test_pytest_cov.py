@@ -1987,6 +1987,66 @@ def test_double_cov2(testdir):
     assert result.ret == 0
 
 
+def test_duplicate_cov_source_no_module_not_measured_warning(testdir, monkeypatch):
+    pkg = testdir.mkdir('src').mkdir('pkg')
+    pkg.join('__init__.py').write('def func():\n    return 1\n')
+    test_file = testdir.makepyfile(
+        test_pkg="""
+import pkg
+
+def test_func():
+    assert pkg.func() == 1
+"""
+    )
+    monkeypatch.setitem(os.environ, 'PYTHONPATH', os.pathsep.join([str(testdir.tmpdir.join('src')), os.environ.get('PYTHONPATH', '')]))
+
+    result = testdir.runpytest('-v', '-W', 'always', '--cov=pkg', '--cov=pkg', test_file)
+
+    assert result.ret == 0
+    assert 'module-not-measured' not in result.stderr.str()
+    result.stdout.fnmatch_lines(['*pkg* 2 * 0 * 100%*', '*1 passed*'])
+
+
+def test_source_pkgs_with_cov_option_no_module_not_measured_warning(testdir, monkeypatch):
+    src = testdir.mkdir('src')
+    pkg = src.mkdir('pkg')
+    pkg.join('__init__.py').write('def func():\n    return 1\n')
+    other = src.mkdir('other')
+    other.join('__init__.py').write('def other_func():\n    return 2\n')
+    test_file = testdir.makepyfile(
+        test_pkg="""
+import pkg
+
+def test_func():
+    assert pkg.func() == 1
+"""
+    )
+    testdir.makepyprojecttoml("""
+[tool.coverage.run]
+source_pkgs = ["pkg"]
+""")
+    monkeypatch.setitem(os.environ, 'PYTHONPATH', os.pathsep.join([str(src), os.environ.get('PYTHONPATH', '')]))
+
+    result = testdir.runpytest('-v', '-W', 'always', '--cov=pkg', test_file)
+    assert result.ret == 0
+    assert 'module-not-measured' not in result.stderr.str()
+    result.stdout.fnmatch_lines(['*pkg* 2 * 0 * 100%*', '*1 passed*'])
+
+    test_other = testdir.makepyfile(
+        test_other="""
+import other
+
+def test_other_func():
+    assert other.other_func() == 2
+"""
+    )
+    override_result = testdir.runpytest('-v', '-W', 'always', '--cov=other', test_other)
+    assert override_result.ret == 0
+    assert 'module-not-imported' not in override_result.stderr.str()
+    assert 'module-not-measured' not in override_result.stderr.str()
+    override_result.stdout.fnmatch_lines(['*other* 2 * 0 * 100%*', '*1 passed*'])
+
+
 def test_cov_reset(testdir):
     script = testdir.makepyfile(SCRIPT_SIMPLE)
     result = testdir.runpytest('-v', '--assert=plain', f'--cov={script.dirpath()}', '--cov-reset', script)

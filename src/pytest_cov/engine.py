@@ -107,6 +107,26 @@ class CovController:
     def finish(self):
         self.started = False
 
+    def _create_coverage(self, *, data_suffix, data_file=None):
+        """Create a Coverage instance and reconcile CLI --cov sources with config."""
+        kwargs = {
+            'source': self.cov_source,
+            'branch': self.cov_branch,
+            'data_suffix': data_suffix,
+            'config_file': self.cov_config,
+        }
+        if data_file is not None:
+            kwargs['data_file'] = data_file
+        cov = coverage.Coverage(**kwargs)
+        if self.cov_source is not None:
+            # --cov=SOURCE overrides configured sources; keep any matching
+            # source_pkgs entry in source_pkgs rather than duplicating it in source (#664).
+            preserved_pkgs = list(dict.fromkeys(pkg for pkg in cov.config.source_pkgs if pkg in self.cov_source))
+            cov.config.source_pkgs = preserved_pkgs
+            cov.config.source_dirs = []
+            cov.config.source = [src for src in self.cov_source if src not in preserved_pkgs]
+        return cov
+
     @staticmethod
     def get_node_desc(platform, version_info):
         """Return a description of this node."""
@@ -246,12 +266,7 @@ class Central(CovController):
 
     @_ensure_topdir
     def start(self):
-        self.cov = coverage.Coverage(
-            source=self.cov_source,
-            branch=self.cov_branch,
-            data_suffix=True,
-            config_file=self.cov_config,
-        )
+        self.cov = self._create_coverage(data_suffix=True)
         if self.cov.config.dynamic_context == 'test_function':
             message = (
                 'Detected dynamic_context=test_function in coverage configuration. '
@@ -259,12 +274,9 @@ class Central(CovController):
             )
             warnings.warn(CentralCovContextWarning(message), stacklevel=1)
 
-        self.combining_cov = coverage.Coverage(
-            source=self.cov_source,
-            branch=self.cov_branch,
+        self.combining_cov = self._create_coverage(
             data_suffix=f'{filename_suffix(True)}.combine',
             data_file=os.path.abspath(self.cov.config.data_file),  # noqa: PTH100
-            config_file=self.cov_config,
         )
 
         # Erase or load any previous coverage data and start coverage.
@@ -296,12 +308,7 @@ class DistMaster(CovController):
 
     @_ensure_topdir
     def start(self):
-        self.cov = coverage.Coverage(
-            source=self.cov_source,
-            branch=self.cov_branch,
-            data_suffix=True,
-            config_file=self.cov_config,
-        )
+        self.cov = self._create_coverage(data_suffix=True)
         if self.cov.config.dynamic_context == 'test_function':
             raise DistCovError(
                 'Detected dynamic_context=test_function in coverage configuration. '
@@ -311,12 +318,9 @@ class DistMaster(CovController):
         self.cov._warn_no_data = False
         self.cov._warn_unimported_source = False
         self.cov._warn_preimported_source = False
-        self.combining_cov = coverage.Coverage(
-            source=self.cov_source,
-            branch=self.cov_branch,
+        self.combining_cov = self._create_coverage(
             data_suffix=f'{filename_suffix(True)}.combine',
             data_file=os.path.abspath(self.cov.config.data_file),  # noqa: PTH100
-            config_file=self.cov_config,
         )
         if not self.cov_append:
             self.cov.erase()
@@ -399,12 +403,7 @@ class DistWorker(CovController):
             self.cov_config = self.cov_config.replace(master_topdir, worker_topdir)
 
         # Erase any previous data and start coverage.
-        self.cov = coverage.Coverage(
-            source=self.cov_source,
-            branch=self.cov_branch,
-            data_suffix=True,
-            config_file=self.cov_config,
-        )
+        self.cov = self._create_coverage(data_suffix=True)
         # Prevent workers from issuing module-not-measured type of warnings (expected for a workers to not have coverage in all the files).
         self.cov._warn_unimported_source = False
         self.cov.start()
