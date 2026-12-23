@@ -2122,3 +2122,34 @@ def test_issue_417(testdir):
     # https://github.com/pytest-dev/pytest-cov/issues/417
     whatever = testdir.maketxtfile(whatever='')
     testdir.inline_genitems(whatever)
+
+
+@pytest.mark.parametrize(
+    ('config', 'args'),
+    [
+        pytest.param('', ['--cov=measured', '--cov=measured'], id='repeated'),
+        pytest.param('source_pkgs = measured', ['--cov=measured'], id='same-source_pkgs'),
+        pytest.param('source_pkgs = configured', ['--cov=measured'], id='other-source_pkgs'),
+        pytest.param('source_dirs = configured', ['--cov=measured'], id='other-source_dirs'),
+    ],
+)
+@pytest.mark.parametrize('xdist', [[], ['-n', '1']], ids=['central', 'xdist'])
+def test_cov_source_replaces_configured_sources(testdir, monkeypatch, config, args, xdist):
+    # The packages are outside of the rootdir, so that coverage treats --cov=measured as a package and not as a directory.
+    testdir.mkpydir('lib').join('measured.py').write('value = 1\n')
+    testdir.mkdir('configured').join('unused.py').write('value = 1\n')
+    monkeypatch.setenv('PYTHONPATH', str(testdir.tmpdir.join('lib')), prepend=os.pathsep)
+    testdir.makefile('', coveragerc=f'[run]\n{config}\n')
+    script = testdir.makepyfile("""
+        import measured
+
+        def test_measured():
+            assert measured.value == 1
+    """)
+
+    result = testdir.runpytest_subprocess('--cov-config=coveragerc', '--cov-report=term', *args, *xdist, script)
+
+    assert result.ret == 0
+    result.stdout.fnmatch_lines(['*measured.py* 100%*'])
+    assert 'unused.py' not in result.stdout.str()
+    assert 'module-not-' not in result.stdout.str() + result.stderr.str()

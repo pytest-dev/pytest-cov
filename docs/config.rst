@@ -58,7 +58,8 @@ CLI options:
     This plugin overrides the ``parallel`` option of coverage. Unless you also run coverage without pytest-cov it's
     pointless to set those options in your :file:`.coveragerc`.
 
-    If you use the ``--cov=something`` option (with a value) then coverage's ``source`` option will also get overridden.
+    If you use the ``--cov=something`` option (with a value) then coverage's ``source``, ``source_pkgs`` and
+    ``source_dirs`` options will also get overridden.
     If you have multiple sources it might be easier to set those in :file:`.coveragerc` and always use ``--cov=`` (with an empty value)
     instead of having a long command line with ``--cov=pkg1 --cov=pkg2 --cov=pkg3 ...``.
 
