@@ -104,6 +104,12 @@ class CovController:
     def start(self):
         self.started = True
 
+    def _source_options(self):
+        """``--cov=SOURCE`` replaces all configured sources, but coverage's ``source`` option alone replaces only itself."""
+        if self.cov_source is None:
+            return {}
+        return {'source': self.cov_source, 'source_pkgs': [], 'source_dirs': []}
+
     def finish(self):
         self.started = False
 
@@ -247,7 +253,7 @@ class Central(CovController):
     @_ensure_topdir
     def start(self):
         self.cov = coverage.Coverage(
-            source=self.cov_source,
+            **self._source_options(),
             branch=self.cov_branch,
             data_suffix=True,
             config_file=self.cov_config,
@@ -260,7 +266,7 @@ class Central(CovController):
             warnings.warn(CentralCovContextWarning(message), stacklevel=1)
 
         self.combining_cov = coverage.Coverage(
-            source=self.cov_source,
+            **self._source_options(),
             branch=self.cov_branch,
             data_suffix=f'{filename_suffix(True)}.combine',
             data_file=os.path.abspath(self.cov.config.data_file),  # noqa: PTH100
@@ -297,7 +303,7 @@ class DistMaster(CovController):
     @_ensure_topdir
     def start(self):
         self.cov = coverage.Coverage(
-            source=self.cov_source,
+            **self._source_options(),
             branch=self.cov_branch,
             data_suffix=True,
             config_file=self.cov_config,
@@ -312,7 +318,7 @@ class DistMaster(CovController):
         self.cov._warn_unimported_source = False
         self.cov._warn_preimported_source = False
         self.combining_cov = coverage.Coverage(
-            source=self.cov_source,
+            **self._source_options(),
             branch=self.cov_branch,
             data_suffix=f'{filename_suffix(True)}.combine',
             data_file=os.path.abspath(self.cov.config.data_file),  # noqa: PTH100
@@ -400,7 +406,7 @@ class DistWorker(CovController):
 
         # Erase any previous data and start coverage.
         self.cov = coverage.Coverage(
-            source=self.cov_source,
+            **self._source_options(),
             branch=self.cov_branch,
             data_suffix=True,
             config_file=self.cov_config,

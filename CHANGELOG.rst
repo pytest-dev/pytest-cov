@@ -16,6 +16,9 @@ Unreleased
   from a subdirectory no longer ignores the project's ``pyproject.toml`` /
   ``setup.cfg`` / ``tox.ini`` / ``.coveragerc``.
   See `#692 <https://github.com/pytest-dev/pytest-cov/issues/692>`_.
+* ``--cov=SOURCE`` now also replaces ``source_pkgs`` and ``source_dirs`` from coverage's configuration, and repeated
+  sources are only passed once. Both used to give wrong ``module-not-measured`` or ``module-not-imported`` warnings.
+  See `#664 <https://github.com/pytest-dev/pytest-cov/issues/664>`_.
 
 7.1.0 (2026-03-21)
 ------------------
