@@ -46,7 +46,8 @@ CLI options:
 
 .. option:: --cov-precision COV_PRECISION
 
-    Override the reporting precision. Can also be specified in the `coverage config file`_ ``[report]`` section.
+    Override the reporting precision with a non-negative integer. Can also be specified in the
+    `coverage config file`_ ``[report]`` section.
 
 .. option:: --cov-context CONTEXT
 
