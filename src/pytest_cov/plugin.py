@@ -368,7 +368,12 @@ class CovPlugin:
         else:
             warnings.simplefilter('once', CoverageWarning)
 
-        result = yield
+        try:
+            result = yield
+        except BaseException:
+            if self.cov_controller is not None:
+                self.cov_controller.finish()
+            raise
 
         self.failed = bool(session.testsfailed)
         if self.cov_controller is not None:

@@ -3,6 +3,7 @@ import glob
 import os
 import platform
 import re
+import subprocess
 import sys
 from itertools import chain
 from pathlib import Path
@@ -861,6 +862,20 @@ show_missing = true
     )
 
     assert result.ret == 0
+
+
+def test_saves_coverage_with_exitfirst(tmp_path):
+    (tmp_path / "test_exitfirst.py").write_text(
+        "def test_ok():\n    assert True\n\ndef test_fail():\n    assert False\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-x", "--cov=test_exitfirst", "test_exitfirst.py"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1
+    assert (tmp_path / ".coverage").exists()
 
 
 def test_no_cov_on_fail(testdir):
