@@ -544,6 +544,14 @@ def test_cov_min_float_value_not_reached_cli(testdir):
     result.stdout.fnmatch_lines(['FAIL Required test coverage of 88.89% not reached. Total coverage: 88.89%'])
 
 
+@pytest.mark.parametrize('precision', ['-1', '1.5'])
+def test_invalid_cov_precision(testdir, precision):
+    script = testdir.makepyfile(SCRIPT)
+    result = testdir.runpytest(f'--cov={script.dirpath()}', f'--cov-precision={precision}', script)
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(['*argument --cov-precision: expected a non-negative integer*'])
+
+
 def test_cov_precision(testdir):
     script = testdir.makepyfile(SCRIPT)
     result = testdir.runpytest('-v', f'--cov={script.dirpath()}', '--cov-report=term-missing', '--cov-precision=6', script)

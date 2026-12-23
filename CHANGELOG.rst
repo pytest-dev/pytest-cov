@@ -16,6 +16,7 @@ Unreleased
   from a subdirectory no longer ignores the project's ``pyproject.toml`` /
   ``setup.cfg`` / ``tox.ini`` / ``.coveragerc``.
   See `#692 <https://github.com/pytest-dev/pytest-cov/issues/692>`_.
+* Reject negative ``--cov-precision`` values before running tests to avoid an internal error during reporting.
 
 7.1.0 (2026-03-21)
 ------------------

@@ -63,6 +63,16 @@ def validate_fail_under(num_str):
     return value
 
 
+def validate_precision(arg):
+    try:
+        precision = int(arg)
+    except ValueError:
+        raise argparse.ArgumentTypeError('expected a non-negative integer') from None
+    if precision < 0:
+        raise argparse.ArgumentTypeError('expected a non-negative integer')
+    return precision
+
+
 def validate_context(arg):
     if arg != 'test':
         raise argparse.ArgumentTypeError('The only supported value is "test".')
@@ -164,9 +174,9 @@ def pytest_addoption(parser):
     )
     group.addoption(
         '--cov-precision',
-        type=int,
+        type=validate_precision,
         default=None,
-        help='Override the reporting precision.',
+        help='Override the reporting precision (non-negative integer).',
     )
     group.addoption(
         '--cov-context',
