@@ -486,6 +486,23 @@ def test_cov_without_terminal_reporter(testdir, source, threshold, expected):
     assert result.ret == expected
 
 
+@pytest.mark.parametrize('terminal_options', [(), ('-p', 'no:terminal')])
+def test_cov_report_with_strict_warnings(testdir, terminal_options):
+    script = testdir.makepyfile('def test_ok():\n    assert True')
+
+    result = testdir.runpytest(
+        '-W',
+        'error',
+        '--junitxml=results.xml',
+        f'--cov={script.dirpath()}',
+        script,
+        *terminal_options,
+    )
+
+    assert result.ret == 0
+    assert 'name="internal"' not in testdir.tmpdir.join('results.xml').read()
+
+
 def test_cov_min_100_passes_if_collectonly(testdir):
     script = testdir.makepyfile(SCRIPT)
 

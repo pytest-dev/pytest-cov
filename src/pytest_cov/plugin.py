@@ -381,7 +381,7 @@ class CovPlugin:
             from coverage.results import display_covered
             from coverage.results import should_fail_under
 
-            terminalreporter = session.config.pluginmanager.getplugin('terminalreporter')
+            terminalreporter = session.config.pluginmanager.get_plugin('terminalreporter')
             try:
                 self.cov_total = self.cov_controller.summary(self.cov_report)
             except CoverageException as exc:
