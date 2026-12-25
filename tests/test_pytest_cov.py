@@ -475,6 +475,34 @@ def test_cov_min_100(testdir):
     result.stdout.fnmatch_lines(['FAIL Required test coverage of 100% not reached. Total coverage: *%'])
 
 
+@pytest.mark.parametrize(
+    ('source', 'threshold', 'expected'),
+    [('measured', 50, 0), ('measured', 100, 1), ('missing_module', 0, 0), ('missing_module', 100, 1)],
+)
+def test_cov_without_terminal_reporter(testdir, source, threshold, expected):
+    testdir.makepyfile(measured='def gain(value):\n    if value < 0:\n        return -value\n    return value')
+    script = testdir.makepyfile('from measured import gain\n\ndef test_gain():\n    assert gain(-2) == 2')
+    result = testdir.runpytest('-p', 'no:terminal', f'--cov={source}', f'--cov-fail-under={threshold}', script)
+    assert result.ret == expected
+
+
+@pytest.mark.parametrize('terminal_options', [(), ('-p', 'no:terminal')])
+def test_cov_report_with_strict_warnings(testdir, terminal_options):
+    script = testdir.makepyfile('def test_ok():\n    assert True')
+
+    result = testdir.runpytest(
+        '-W',
+        'error',
+        '--junitxml=results.xml',
+        f'--cov={script.dirpath()}',
+        script,
+        *terminal_options,
+    )
+
+    assert result.ret == 0
+    assert 'name="internal"' not in testdir.tmpdir.join('results.xml').read()
+
+
 def test_cov_min_100_passes_if_collectonly(testdir):
     script = testdir.makepyfile(SCRIPT)
 

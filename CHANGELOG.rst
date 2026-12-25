@@ -5,6 +5,7 @@ Changelog
 Unreleased
 ----------
 
+* Fixed an internal error when coverage reporting failed or the coverage threshold was not met with ``-p no:terminal``.
 * Fixed no_cover markers and fixtures when coverage is disabled with --no-cov.
   Fixes #590.
 * Document the import-path difference between ``coverage run -m pytest`` and ``pytest --cov`` for users migrating from coverage.py.
