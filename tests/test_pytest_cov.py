@@ -964,6 +964,41 @@ def test_dist_collocated(pytester, testdir, prop):
 
 
 @pytest.mark.skipif('sys.platform == "win32" and platform.python_implementation() == "PyPy"')
+def test_xdist_enabled_by_other_plugin(testdir, monkeypatch):
+    """See #740."""
+    monkeypatch.setenv('PYTHONPATH', str(testdir.tmpdir))
+    testdir.makeconftest('import mod')
+    testdir.makepyfile(
+        mod='def used():\n    pass\n\ndef unused():\n    return 1\n',
+        late_xdist="""
+        def pytest_load_initial_conftests(args):
+            args.extend(['-n', '2'])
+        """,
+    )
+    script = testdir.makepyfile('import mod\n\ndef test_used():\n    mod.used()\n')
+    result = testdir.runpytest_subprocess('--cov=mod', '--cov-report=term-missing', '-p', 'late_xdist', script)
+    result.stdout.fnmatch_lines(['mod.py * 75% * 5'])
+    assert result.ret == 0
+
+
+@pytest.mark.skipif('sys.platform == "win32" and platform.python_implementation() == "PyPy"')
+def test_xdist_enabled_by_other_plugin_dynamic_context(testdir, monkeypatch):
+    """See #740 and #604."""
+    monkeypatch.setenv('PYTHONPATH', str(testdir.tmpdir))
+    testdir.makepyprojecttoml('[tool.coverage.run]\ndynamic_context = "test_function"\n')
+    testdir.makepyfile(
+        late_xdist="""
+        def pytest_load_initial_conftests(args):
+            args.extend(['-n', '2'])
+        """,
+    )
+    script = testdir.makepyfile('def test_ok():\n    assert True\n')
+    result = testdir.runpytest_subprocess('--cov=.', '-p', 'late_xdist', script)
+    result.stdout.fnmatch_lines(['*pytest_cov.DistCovError: Detected dynamic_context=test_function*'])
+    assert result.ret != 0
+
+
+@pytest.mark.skipif('sys.platform == "win32" and platform.python_implementation() == "PyPy"')
 def test_dist_not_collocated(pytester, testdir, prop):
     script = testdir.makepyfile(prop.code)
     dir1 = testdir.mkdir('dir1')
@@ -1904,29 +1939,6 @@ dynamic_context = "test_function"
                 f'test_1* {prop.result}*',
             ]
         )
-
-
-def test_xdist_enabled_after_initial_conftests(pytester, testdir):
-    """A plugin that only enables xdist after pytest-cov looked at the command
-    line (e.g. one that reacts to "addopts" from a config file) used to crash
-    with a cryptic ``AttributeError: 'Central' object has no attribute
-    'configure_node'``. See #740.
-    """
-    testdir.makepyfile(test_1='def test_1():\n    assert True\n')
-    testdir.makepyfile(
-        late_xdist_plugin="""
-        def pytest_load_initial_conftests(early_config, parser, args):
-            # Simulate a plugin that decides to enable xdist only after
-            # pytest-cov's own `tryfirst=True` pytest_load_initial_conftests
-            # has already run and started coverage measurement centrally.
-            args.extend(['-n', '2'])
-        """
-    )
-    testdir.syspathinsert()
-    result = testdir.runpytest('-v', '--cov=.', '--cov-report=', '-p', 'late_xdist_plugin')
-    output = '\n'.join(result.outlines + result.errlines)
-    assert 'pytest_cov.DistCovError: pytest-xdist workers were started' in output
-    assert 'AttributeError' not in output
 
 
 @xdist_params
