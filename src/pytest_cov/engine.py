@@ -294,6 +294,12 @@ class Central(CovController):
 class DistMaster(CovController):
     """Implementation for distributed master."""
 
+    _DYNAMIC_CONTEXT_ERROR = (
+        'Detected dynamic_context=test_function in coverage configuration. '
+        'This is known to cause issues when using xdist, see: https://github.com/pytest-dev/pytest-cov/issues/604\n'
+        'It is recommended to use --cov-context instead.'
+    )
+
     @_ensure_topdir
     def start(self):
         self.cov = coverage.Coverage(
@@ -303,11 +309,7 @@ class DistMaster(CovController):
             config_file=self.cov_config,
         )
         if self.cov.config.dynamic_context == 'test_function':
-            raise DistCovError(
-                'Detected dynamic_context=test_function in coverage configuration. '
-                'This is known to cause issues when using xdist, see: https://github.com/pytest-dev/pytest-cov/issues/604\n'
-                'It is recommended to use --cov-context instead.'
-            )
+            raise DistCovError(self._DYNAMIC_CONTEXT_ERROR)
         self.cov._warn_no_data = False
         self.cov._warn_unimported_source = False
         self.cov._warn_preimported_source = False
@@ -322,6 +324,22 @@ class DistMaster(CovController):
             self.cov.erase()
         self.cov.start()
         self.cov.config.paths['source'] = [self.topdir]
+
+    @classmethod
+    def from_central(cls, central):
+        """Take over from a controller that started before another plugin enabled xdist."""
+        if central.cov.config.dynamic_context == 'test_function':
+            central.cov.stop()
+            central.started = False
+            raise DistCovError(cls._DYNAMIC_CONTEXT_ERROR)
+        self = cls.__new__(cls)
+        self.__dict__.update(central.__dict__)
+        self.started = False
+        self.cov._warn_no_data = False
+        self.cov._warn_unimported_source = False
+        self.cov._warn_preimported_source = False
+        self.cov.config.paths['source'] = [self.topdir]
+        return self
 
     def configure_node(self, node):
         """Workers need to know if they are collocated and what files have moved."""

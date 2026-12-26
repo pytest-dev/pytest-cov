@@ -964,6 +964,41 @@ def test_dist_collocated(pytester, testdir, prop):
 
 
 @pytest.mark.skipif('sys.platform == "win32" and platform.python_implementation() == "PyPy"')
+def test_xdist_enabled_by_other_plugin(testdir, monkeypatch):
+    """See #740."""
+    monkeypatch.setenv('PYTHONPATH', str(testdir.tmpdir))
+    testdir.makeconftest('import mod')
+    testdir.makepyfile(
+        mod='def used():\n    pass\n\ndef unused():\n    return 1\n',
+        late_xdist="""
+        def pytest_load_initial_conftests(args):
+            args.extend(['-n', '2'])
+        """,
+    )
+    script = testdir.makepyfile('import mod\n\ndef test_used():\n    mod.used()\n')
+    result = testdir.runpytest_subprocess('--cov=mod', '--cov-report=term-missing', '-p', 'late_xdist', script)
+    result.stdout.fnmatch_lines(['mod.py * 75% * 5'])
+    assert result.ret == 0
+
+
+@pytest.mark.skipif('sys.platform == "win32" and platform.python_implementation() == "PyPy"')
+def test_xdist_enabled_by_other_plugin_dynamic_context(testdir, monkeypatch):
+    """See #740 and #604."""
+    monkeypatch.setenv('PYTHONPATH', str(testdir.tmpdir))
+    testdir.makepyprojecttoml('[tool.coverage.run]\ndynamic_context = "test_function"\n')
+    testdir.makepyfile(
+        late_xdist="""
+        def pytest_load_initial_conftests(args):
+            args.extend(['-n', '2'])
+        """,
+    )
+    script = testdir.makepyfile('def test_ok():\n    assert True\n')
+    result = testdir.runpytest_subprocess('--cov=.', '-p', 'late_xdist', script)
+    result.stdout.fnmatch_lines(['*pytest_cov.DistCovError: Detected dynamic_context=test_function*'])
+    assert result.ret != 0
+
+
+@pytest.mark.skipif('sys.platform == "win32" and platform.python_implementation() == "PyPy"')
 def test_dist_not_collocated(pytester, testdir, prop):
     script = testdir.makepyfile(prop.code)
     dir1 = testdir.mkdir('dir1')

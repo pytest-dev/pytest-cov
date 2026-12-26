@@ -317,6 +317,9 @@ class CovPlugin:
         elif not self._started:
             self.start(engine.Central)
 
+        if isinstance(self.cov_controller, engine.Central) and session.config.pluginmanager.hasplugin('dsession'):
+            self.cov_controller = engine.DistMaster.from_central(self.cov_controller)
+
         if self.options.cov_context == 'test':
             session.config.pluginmanager.register(TestContextPlugin(self.cov_controller), '_cov_contexts')
 

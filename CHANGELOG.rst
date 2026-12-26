@@ -16,6 +16,8 @@ Unreleased
   from a subdirectory no longer ignores the project's ``pyproject.toml`` /
   ``setup.cfg`` / ``tox.ini`` / ``.coveragerc``.
   See `#692 <https://github.com/pytest-dev/pytest-cov/issues/692>`_.
+* Fixed a crash when another plugin (for example pytest-enabler) enables pytest-xdist after pytest-cov has started.
+  Fixes #740.
 
 7.1.0 (2026-03-21)
 ------------------
