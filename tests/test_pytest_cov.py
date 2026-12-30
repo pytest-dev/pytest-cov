@@ -652,6 +652,44 @@ def test_empty_cov_source(testdir, configured_source, options):
         assert {'target.py', 'test_selected.py'} <= measured_files
 
 
+@pytest.mark.parametrize('extra_args', [(), ('-n', '1')])
+@pytest.mark.parametrize('config_key', ['source_pkgs', 'source_dirs'])
+def test_cov_overrides_config_source_pkgs_and_source_dirs(testdir, config_key, extra_args):
+    pkg_a = testdir.mkpydir('pkg_a')
+    pkg_a.join('mod_a.py').write('def func_a():\n    return 1\n')
+    pkg_b = testdir.mkpydir('pkg_b')
+    pkg_b.join('mod_b.py').write('def func_b():\n    return 2\n')
+    testdir.makepyfile(
+        test_pkgs=(
+            'from pkg_a.mod_a import func_a\n'
+            'from pkg_b.mod_b import func_b\n'
+            'def test_both():\n'
+            '    assert func_a() == 1\n'
+            '    assert func_b() == 2\n'
+        )
+    )
+    testdir.tmpdir.join('.coveragerc').write(f'[run]\n{config_key} =\n    pkg_a\n    pkg_b\n')
+
+    # Explicit --cov=pkg_a should override source_pkgs / source_dirs from config.
+    result = testdir.runpytest('--cov=pkg_a', '--cov-report=term', *extra_args, 'test_pkgs.py')
+    result.assert_outcomes(passed=1)
+    assert result.ret == 0
+    data = coverage.CoverageData(str(testdir.tmpdir.join('.coverage')))
+    data.read()
+    measured = {Path(filename).name for filename in data.measured_files()}
+    assert 'mod_a.py' in measured
+    assert 'mod_b.py' not in measured
+
+    # Bare --cov (no value) should keep source_pkgs / source_dirs from config.
+    result_all = testdir.runpytest('--cov', '--cov-report=term', *extra_args, 'test_pkgs.py')
+    result_all.assert_outcomes(passed=1)
+    assert result_all.ret == 0
+    data_all = coverage.CoverageData(str(testdir.tmpdir.join('.coverage')))
+    data_all.read()
+    measured_all = {Path(filename).name for filename in data_all.measured_files()}
+    assert {'mod_a.py', 'mod_b.py'} <= measured_all
+
+
 @xdist_params
 def test_central_with_path_aliasing(pytester, testdir, monkeypatch, opts, prop):
     mod1 = testdir.mkdir('src').join('mod.py')

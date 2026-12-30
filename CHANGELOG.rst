@@ -16,6 +16,9 @@ Unreleased
   from a subdirectory no longer ignores the project's ``pyproject.toml`` /
   ``setup.cfg`` / ``tox.ini`` / ``.coveragerc``.
   See `#692 <https://github.com/pytest-dev/pytest-cov/issues/692>`_.
+* Fixed explicit ``--cov=<source>`` options not overriding ``source_pkgs`` or
+  ``source_dirs`` configured in the coverage configuration file.
+  See `#723 <https://github.com/pytest-dev/pytest-cov/issues/723>`_.
 
 7.1.0 (2026-03-21)
 ------------------

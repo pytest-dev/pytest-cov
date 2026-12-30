@@ -84,6 +84,13 @@ class CovController:
         self.is_collocated = None
         self.started = False
 
+    def _cov_source_kwargs(self):
+        # When explicit --cov=<source> values are passed, override source_pkgs and
+        # source_dirs from the coverage config file as well (#723).
+        if self.cov_source is None:
+            return {'source': None}
+        return {'source': self.cov_source, 'source_pkgs': [], 'source_dirs': []}
+
     @contextlib.contextmanager
     def ensure_topdir(self):
         original_cwd = Path.cwd()
@@ -247,7 +254,7 @@ class Central(CovController):
     @_ensure_topdir
     def start(self):
         self.cov = coverage.Coverage(
-            source=self.cov_source,
+            **self._cov_source_kwargs(),
             branch=self.cov_branch,
             data_suffix=True,
             config_file=self.cov_config,
@@ -260,7 +267,7 @@ class Central(CovController):
             warnings.warn(CentralCovContextWarning(message), stacklevel=1)
 
         self.combining_cov = coverage.Coverage(
-            source=self.cov_source,
+            **self._cov_source_kwargs(),
             branch=self.cov_branch,
             data_suffix=f'{filename_suffix(True)}.combine',
             data_file=os.path.abspath(self.cov.config.data_file),  # noqa: PTH100
@@ -297,7 +304,7 @@ class DistMaster(CovController):
     @_ensure_topdir
     def start(self):
         self.cov = coverage.Coverage(
-            source=self.cov_source,
+            **self._cov_source_kwargs(),
             branch=self.cov_branch,
             data_suffix=True,
             config_file=self.cov_config,
@@ -312,7 +319,7 @@ class DistMaster(CovController):
         self.cov._warn_unimported_source = False
         self.cov._warn_preimported_source = False
         self.combining_cov = coverage.Coverage(
-            source=self.cov_source,
+            **self._cov_source_kwargs(),
             branch=self.cov_branch,
             data_suffix=f'{filename_suffix(True)}.combine',
             data_file=os.path.abspath(self.cov.config.data_file),  # noqa: PTH100
@@ -400,7 +407,7 @@ class DistWorker(CovController):
 
         # Erase any previous data and start coverage.
         self.cov = coverage.Coverage(
-            source=self.cov_source,
+            **self._cov_source_kwargs(),
             branch=self.cov_branch,
             data_suffix=True,
             config_file=self.cov_config,
