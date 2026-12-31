@@ -409,14 +409,18 @@ def test_markdown_and_markdown_append_work_together(testdir):
     assert result.ret == 0
 
 
-def test_markdown_and_markdown_append_pointing_to_same_file_throws_error(testdir):
+@pytest.mark.parametrize('append_path', [MARKDOWN_REPORT_NAME, f'./{MARKDOWN_REPORT_NAME}', None], ids=['same', 'relative', 'absolute'])
+def test_markdown_and_markdown_append_pointing_to_same_file_throws_error(testdir, append_path):
     script = testdir.makepyfile(SCRIPT)
+
+    if append_path is None:
+        append_path = str(testdir.tmpdir.join(MARKDOWN_REPORT_NAME))
 
     result = testdir.runpytest(
         '-v',
         f'--cov={script.dirpath()}',
         '--cov-report=markdown:' + MARKDOWN_REPORT_NAME,
-        '--cov-report=markdown-append:' + MARKDOWN_REPORT_NAME,
+        '--cov-report=markdown-append:' + append_path,
         script,
     )
 
