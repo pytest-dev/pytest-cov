@@ -5,6 +5,8 @@ Changelog
 Unreleased
 ----------
 
+* Reject ``markdown`` and ``markdown-append`` reports whose destinations resolve to the same path,
+  including relative and absolute paths to the same file.
 * Fixed no_cover markers and fixtures when coverage is disabled with --no-cov.
   Fixes #590.
 * Document the import-path difference between ``coverage run -m pytest`` and ``pytest --cov`` for users migrating from coverage.py.

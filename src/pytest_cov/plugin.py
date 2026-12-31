@@ -83,7 +83,7 @@ class StoreReport(argparse.Action):
     def _validate_markdown_dest_files(self, cov_report_options, parser):
         markdown_file = cov_report_options['markdown']
         markdown_append_file = cov_report_options['markdown-append']
-        if markdown_file == markdown_append_file:
+        if Path(markdown_file).resolve() == Path(markdown_append_file).resolve():
             error_message = f"markdown and markdown-append options cannot point to the same file: '{markdown_file}'."
             error_message += ' Please redirect one of them using :DEST (e.g. --cov-report=markdown:dest_file.md)'
             parser.error(error_message)
